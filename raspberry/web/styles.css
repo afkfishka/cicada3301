@@ -16,6 +16,20 @@
   --shell: 1200px;
 }
 
+.led-preview { margin-top: 24px; padding-block: 20px; border-top: 1px solid var(--line); }
+.led-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; }
+.led-heading h2 { font-size: 1.1rem; }
+.led-heading > span { color: var(--muted); font: .8rem/1.5 var(--mono); }
+.led-strip { display: grid; grid-template-columns: repeat(40, minmax(0, 1fr)); gap: 3px; margin-block: 16px 12px; }
+.led-strip i { display: block; height: 18px; border-radius: 2px; }
+.led-status { min-height: 24px; color: var(--text); font-size: .9rem; }
+.led-control { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--secondary); font-size: .85rem; }
+.led-control select { min-height: 44px; max-width: 100%; padding: 8px 12px; color: var(--text); background: var(--surface); border: 1px solid var(--control); font: inherit; }
+@media (max-width: 460px) {
+  .led-strip { gap: 2px; }
+  .led-strip i { height: 14px; }
+}
+
 .touch-keys {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));

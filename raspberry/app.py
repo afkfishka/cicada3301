@@ -31,6 +31,7 @@ STATIC = {
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/ascii.js": ("ascii.js", "text/javascript; charset=utf-8"),
+    "/led-preview.js": ("led-preview.js", "text/javascript; charset=utf-8"),
 }
 COOKIE = "cicada_session"
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")

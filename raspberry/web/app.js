@@ -1,4 +1,5 @@
 import { cicadaArt, cicadaCompact } from "/ascii.js";
+import { createLedPreview } from "/led-preview.js";
 
 const view = document.querySelector("#view");
 const notices = document.querySelector("#notices");
@@ -8,6 +9,7 @@ const logout = document.querySelector("#logout");
 const displayMode = location.pathname === "/display";
 const kioskMode = location.pathname === "/kiosk";
 const teamApi = kioskMode ? "/kiosk/api" : "/api";
+const ledPreview = createLedPreview(document.querySelector("main"));
 
 const eventLabels = {
   accepted: "Ответ принят",
@@ -47,6 +49,7 @@ function showNotice(message = "", tone = "") {
 }
 
 function setConnection(online) {
+  if (!online) ledPreview.disconnect();
   const next = online ? "Локальный узел доступен" : "Связь потеряна";
   if (connection.textContent !== next) connection.textContent = next;
   connection.parentElement.dataset.online = online;
@@ -76,6 +79,7 @@ async function request(path, data) {
     error.status = res.status;
     throw error;
   }
+  if (Object.hasOwn(body, "led")) ledPreview.update(body.led);
   return body;
 }
 
@@ -395,9 +399,13 @@ function teacher({teams, selected, routes}) {
 }
 
 let teamSnapshot;
+function snapshot(state) {
+  return JSON.stringify({...state, led: undefined});
+}
+
 function render(state) {
   view.dataset.role = state.role;
-  teamSnapshot = state.role === "team" ? JSON.stringify(state) : undefined;
+  teamSnapshot = state.role === "team" ? snapshot(state) : undefined;
   logout.hidden = kioskMode || state.role === "guest";
   if (state.role !== "team") pendingAnswer = undefined;
   const content = state.role === "teacher" ? teacher(state) :
@@ -508,12 +516,12 @@ function runDisplay() {
 logout.addEventListener("click", () => mutate(logout, "/api/logout", {}, {focusPage: true}));
 async function syncTeam() {
   try {
-    if (!editing && !pendingAnswer && (kioskMode || view.dataset.role === "team")) {
+    if (kioskMode || view.dataset.role === "team") {
       const before = teamSnapshot;
       const state = await request(teamApi + "/state");
       if (!editing && !pendingAnswer && before === teamSnapshot &&
           !view.querySelector('input[name="answer"]')?.value &&
-          (JSON.stringify(state) !== teamSnapshot || view.dataset.role !== "team")) {
+          (snapshot(state) !== teamSnapshot || view.dataset.role !== "team")) {
         render(state);
         showNotice();
       }

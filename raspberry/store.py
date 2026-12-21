@@ -203,6 +203,19 @@ class Store:
         return [{"number": number, "title": mission["title"]}
                 for number, mission in enumerate(MISSIONS[:total], start=1)]
 
+    def led_state(self, con, row, total, stages):
+        stage = row["stage"]
+        hint_ready = stage <= total and stages[stage - 1]["wrong"] >= 2 and not stages[stage - 1]["hint"]
+        latest = con.execute("SELECT id, kind, occurred FROM events WHERE team=? ORDER BY id DESC LIMIT 1",
+                             (row["id"],)).fetchone()
+        event = {"id": latest["id"], "kind": latest["kind"],
+                 "age_ms": max(0, int(time.time() * 1000) - latest["occurred"] * 1000)} if latest else None
+        return {
+            "team_id": row["id"], "hardware_enabled": False,
+            "mode": "finished" if row["finished"] is not None else "hint_ready" if hint_ready else "idle",
+            "progress": min(stage - 1, total) / total, "event": event,
+        }
+
     def state(self, role, team_id, materials):
         with self.connect() as con:
             total, selected = self.settings(con)
@@ -211,10 +224,13 @@ class Store:
                 return data
             if role == "teacher":
                 teams = []
+                led = None
                 for row in con.execute("SELECT * FROM teams ORDER BY id"):
                     stages = self.stage_details(con, row["id"], total)
                     teams.append({**self.team(row, total, stages), "stages": stages})
-                return {**data, "teams": teams, "selected": selected}
+                    if row["id"] == selected:
+                        led = self.led_state(con, row, total, stages)
+                return {**data, "teams": teams, "selected": selected, "led": led}
             row = con.execute("SELECT * FROM teams WHERE id=?", (team_id,)).fetchone()
             stages = self.stage_details(con, team_id, total)
             stage = row["stage"]
@@ -234,7 +250,7 @@ class Store:
                     hint_available=details["wrong"] >= 2,
                 )
             return {**data, "team": self.team(row, total, stages), "mission": mission,
-                    "events": self.events(con, team_id, 8)}
+                    "events": self.events(con, team_id, 8), "led": self.led_state(con, row, total, stages)}
 
     def file_variant(self, team, stage):
         with self.connect() as con:
@@ -312,12 +328,13 @@ class Store:
     def display(self):
         with self.connect() as con:
             total, selected = self.settings(con)
-            payload = {"team": None, "event": None, "hint_available": False, "routes": self.routes(total)}
+            payload = {"team": None, "event": None, "hint_available": False, "routes": self.routes(total), "led": None}
             if selected is not None:
                 row = con.execute("SELECT * FROM teams WHERE id=?", (selected,)).fetchone()
                 stages = self.stage_details(con, selected, total)
                 events = self.events(con, selected, 1)
                 payload["team"] = self.team(row, total, stages)
+                payload["led"] = self.led_state(con, row, total, stages)
                 payload["event"] = events[0] if events else None
                 if row["stage"] <= total:
                     stage = stages[row["stage"] - 1]
