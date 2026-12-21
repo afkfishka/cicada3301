@@ -1,0 +1,23 @@
+[Unit]
+Description=CICADA3301 local practical station
+After=network.target
+
+[Service]
+Type=simple
+User=cicada
+Group=cicada
+WorkingDirectory=/opt/cicada3301
+StateDirectory=cicada3301
+StateDirectoryMode=0700
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/cicada3301/app.py --db /var/lib/cicada3301/session.sqlite3 serve --host 0.0.0.0 --port 8081
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
