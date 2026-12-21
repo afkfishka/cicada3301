@@ -22,6 +22,8 @@ from store import SESSION_AGE, Problem, Store
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 MATERIALS = ROOT / "materials"
+MATERIAL_ROUTES = ("northern-lights", "reserve-beacon", "quartz-marker", "tidal-station", "zenith-antenna")
+MATERIAL_STAGES = ("signal-intercept", "encoded-message", "embedded-note", "checksum", "local-archive")
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/display": ("index.html", "text/html; charset=utf-8"),
@@ -36,12 +38,19 @@ ASSET = re.compile(r"/asset/([1-5])/([a-z0-9.-]{1,60})")
 REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{16,80}")
 
 
+def material_path(variant, stage, name):
+    route = MATERIALS / MATERIAL_ROUTES[variant - 1]
+    if route.is_dir():
+        return route / MATERIAL_STAGES[stage - 1] / name
+    return MATERIALS / str(variant) / str(stage) / name
+
+
 def verify_materials():
     manifest = json.loads((MATERIALS / "manifest.json").read_text(encoding="utf-8"))
     for variant, _ in enumerate(VARIANTS, start=1):
         for stage, mission in enumerate(MISSIONS, start=1):
             for name in mission["files"]:
-                path = MATERIALS / str(variant) / str(stage) / name
+                path = material_path(variant, stage, name)
                 contents = path.read_bytes()
                 expected = manifest[str(variant)][str(stage)][name]
                 if expected != {"bytes": len(contents), "sha256": hashlib.sha256(contents).hexdigest()}:
@@ -223,7 +232,7 @@ class Handler(BaseHTTPRequestHandler):
             if name not in MISSIONS[stage - 1]["files"]:
                 raise Problem(404, "Материал недоступен.")
             variant = store.file_variant(team, stage)
-            asset = MATERIALS / str(variant) / str(stage) / name
+            asset = material_path(variant, stage, name)
             mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
             self.send_data(asset.read_bytes(), mime, Content_Disposition=f'attachment; filename="{name}"')
         else:
